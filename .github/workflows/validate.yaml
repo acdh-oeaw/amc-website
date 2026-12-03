@@ -31,7 +31,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Install pnpm and Node.js ${{ matrix.node-version }}
+      - name: Install pnpm and node.js
         uses: pnpm/setup@v3
         with:
           runtime: node@${{ matrix.node-version }}
@@ -93,7 +93,7 @@ jobs:
           retention-days: 30
 
   docker-smoke:
-    name: Test Docker image
+    name: Test docker image
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -115,10 +115,10 @@ jobs:
           echo "node=${NODE_VERSION#v}" >> "$GITHUB_OUTPUT"
           echo "pnpm=$(pnpm --version)" >> "$GITHUB_OUTPUT"
 
-      - name: Set up Docker Buildx
+      - name: Set up docker buildx
         uses: docker/setup-buildx-action@v4
 
-      - name: Build image without a host Astro cache
+      - name: Build docker image without host astro cache
         uses: docker/build-push-action@v7
         with:
           context: .
