@@ -31,7 +31,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Install pnpm and Node.js ${{ matrix.node-version }}
+      - name: Install pnpm and node.js
         uses: pnpm/setup@v3
         with:
           runtime: node@${{ matrix.node-version }}
@@ -93,23 +93,40 @@ jobs:
           retention-days: 30
 
   docker-smoke:
-    name: Test Docker image
+    name: Test docker image
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Set up Docker Buildx
+      # resolves the version ranges in `devEngines` to exact versions, the same way as the build-deploy workflow.
+      - name: Install pnpm and node.js
+        id: setup
+        uses: pnpm/setup@v3
+        with:
+          install: false
+
+      - name: Get pnpm and node.js versions
+        id: versions
+        env:
+          NODE_VERSION: "${{ steps.setup.outputs.runtime-version }}"
+        run: |
+          echo "node=${NODE_VERSION#v}" >> "$GITHUB_OUTPUT"
+          echo "pnpm=$(pnpm --version)" >> "$GITHUB_OUTPUT"
+
+      - name: Set up docker buildx
         uses: docker/setup-buildx-action@v4
 
-      - name: Build image without a host Astro cache
+      - name: Build docker image without host astro cache
         uses: docker/build-push-action@v7
         with:
           context: .
           load: true
           tags: amc-website:smoke
           build-args: |
+            NODE_VERSION=${{ steps.versions.outputs.node }}
+            PNPM_VERSION=${{ steps.versions.outputs.pnpm }}
             PUBLIC_APP_BASE_URL=http://localhost:3000
             PUBLIC_REDMINE_ID=11419
           secrets: |
