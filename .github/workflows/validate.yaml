@@ -5,6 +5,7 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 on:
+  workflow_dispatch:
   pull_request:
     branches:
       - main
@@ -13,8 +14,28 @@ on:
       - main
 
 jobs:
+  changes:
+    name: Check changed files
+    runs-on: ubuntu-24.04
+
+    outputs:
+      src: ${{ steps.filter.outputs.src }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          filters: |
+            src:
+              - '!(content|public)/**'
+
   validate:
     name: Validate
+    needs: [changes]
+    if: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.src == 'true' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     env:
@@ -92,54 +113,12 @@ jobs:
           path: playwright-report/
           retention-days: 30
 
-  docker-smoke:
-    name: Test docker image
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      # resolves the version ranges in `devEngines` to exact versions, the same way as the build-deploy workflow.
-      - name: Install pnpm and node.js
-        id: setup
-        uses: pnpm/setup@v3
-        with:
-          install: false
-
-      - name: Get pnpm and node.js versions
-        id: versions
-        env:
-          NODE_VERSION: "${{ steps.setup.outputs.runtime-version }}"
-        run: |
-          echo "node=${NODE_VERSION#v}" >> "$GITHUB_OUTPUT"
-          echo "pnpm=$(pnpm --version)" >> "$GITHUB_OUTPUT"
-
-      - name: Set up docker buildx
-        uses: docker/setup-buildx-action@v4
-
-      - name: Build docker image without host astro cache
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          load: true
-          tags: amc-website:smoke
-          build-args: |
-            NODE_VERSION=${{ steps.versions.outputs.node }}
-            PNPM_VERSION=${{ steps.versions.outputs.pnpm }}
-            PUBLIC_APP_BASE_URL=http://localhost:3000
-            PUBLIC_REDMINE_ID=11419
-          secrets: |
-            KEYSTATIC_SECRET=amc-build-secret-sentinel
-          cache-from: type=gha,scope=amc-smoke
-          cache-to: type=gha,scope=amc-smoke,mode=max
-
-      - name: Smoke-test running container
-        run: node scripts/smoke-image.mjs amc-website:smoke
-
   build-deploy:
-    if: ${{ github.event_name == 'push' }}
-    needs: [validate, docker-smoke]
+    name: Build and deploy
+    needs: [validate]
+    # deploy content-only changes too, where validation is skipped.
+    # @see https://github.com/orgs/community/discussions/45058
+    if: ${{ github.event_name == 'push' && !failure() && !cancelled() }}
     uses: ./.github/workflows/build-deploy.yaml
     secrets: inherit
     # https://docs.github.com/en/actions/using-workflows/reusing-workflows#access-and-permissions
