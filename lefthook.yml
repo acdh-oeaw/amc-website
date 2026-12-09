@@ -9,6 +9,7 @@ pre-commit:
       run: pnpm exec stylelint --fix --allow-empty-input {staged_files}
       stage_fixed: true
     - name: format
+      glob: "*.{astro,js,jsx,mjs,cjs,ts,tsx,mts,cts,json,css,md,yml,yaml}"
       exclude: "content/**"
       run: pnpm exec oxfmt --write {staged_files}
       stage_fixed: true
