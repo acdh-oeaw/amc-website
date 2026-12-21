@@ -21,14 +21,17 @@ USER node
 
 COPY --chown=node:node package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 
+# Node.js is provided by the base image.
+ENV PNPM_CONFIG_RUNTIME=false
+
 RUN pnpm fetch --prod
-RUN pnpm install --frozen-lockfile --ignore-scripts --offline --prod --no-runtime
+RUN pnpm install --frozen-lockfile --ignore-scripts --offline --prod
 
 # build
 FROM base AS build
 
 RUN pnpm fetch --dev
-RUN pnpm install --frozen-lockfile --offline --no-runtime
+RUN pnpm install --frozen-lockfile --offline
 
 # This also imports the Astro cache when it is present; a cold build needs none.
 COPY --chown=node:node ./ ./
